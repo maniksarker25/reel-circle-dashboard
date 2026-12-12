@@ -10,7 +10,21 @@ const PUBLIC_PATHS = [
   "/verify-otp",
   "/access-denied",
 ];
-// nice
+/**
+ * Builds an absolute redirect URL from the public host. Behind nginx the
+ * standalone server sees itself as localhost:4000, so request.url can't be used.
+ */
+function redirectTo(request: NextRequest, path: string) {
+  const host =
+    request.headers.get("x-forwarded-host") ??
+    request.headers.get("host") ??
+    request.nextUrl.host;
+  const proto =
+    request.headers.get("x-forwarded-proto") ??
+    request.nextUrl.protocol.replace(":", "");
+  return NextResponse.redirect(new URL(path, `${proto}://${host}`));
+}
+
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
@@ -39,7 +53,7 @@ export function middleware(request: NextRequest) {
       return response;
     }
     // Attempting to access protected dashboard routes -> redirect to login with error
-    const redirectRes = NextResponse.redirect(new URL("/login?error=unauthorized", request.url));
+    const redirectRes = redirectTo(request, "/login?error=unauthorized");
     redirectRes.cookies.delete("accessToken");
     redirectRes.cookies.delete("refreshToken");
     redirectRes.cookies.delete("userRole");
@@ -49,12 +63,12 @@ export function middleware(request: NextRequest) {
 
   // No session -> every protected page funnels back to /login.
   if (!isAdmin && !isPublicPath) {
-    return NextResponse.redirect(new URL("/login", request.url));
+    return redirectTo(request, "/login");
   }
 
   // Signed in as admin -> auth screens (except explicit access-denied) send them to dashboard.
   if (isAdmin && isPublicPath && pathname !== "/access-denied") {
-    return NextResponse.redirect(new URL("/", request.url));
+    return redirectTo(request, "/");
   }
 
   return NextResponse.next();
