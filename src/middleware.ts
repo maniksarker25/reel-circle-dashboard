@@ -10,7 +10,7 @@ const PUBLIC_PATHS = [
   "/verify-otp",
   "/access-denied",
 ];
-
+// nice
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
